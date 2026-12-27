@@ -24,9 +24,8 @@ function initialPlan(state) {
 
 // Keep the typed string while editing (e.g. the first digit of "12" months).
 // Only valid values reach the quote. On blur, apply the nearest allowed value.
-function AmountField({ id, label, value, min, max, unit, onChange }) {
+function AmountField({ id, label, value, min, max, unit, onChange, stepper = false }) {
   const [draft, setDraft] = useState(null);
-  const isTerm = id === "term";
   const outOfRange = draft !== null && (Number(draft) < min || Number(draft) > max);
 
   function edit(event) {
@@ -41,7 +40,7 @@ function AmountField({ id, label, value, min, max, unit, onChange }) {
       <input
         id={id} type="text" inputMode="numeric" autoComplete="off"
         aria-label={label} aria-invalid={outOfRange}
-        {...(isTerm && {
+        {...(stepper && {
           role: "spinbutton", "aria-valuemin": min, "aria-valuemax": max,
           "aria-valuenow": value, "aria-valuetext": value + " мес.",
         })}
@@ -54,7 +53,7 @@ function AmountField({ id, label, value, min, max, unit, onChange }) {
         onKeyDown={event => {
           if (event.key === "Enter") event.currentTarget.blur();
           if (event.key === "Escape") setDraft(null);
-          if (isTerm && ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+          if (stepper && ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
             event.preventDefault();
             const next = { ArrowUp: value + 1, ArrowDown: value - 1, Home: min, End: max };
             setDraft(null);
@@ -63,6 +62,38 @@ function AmountField({ id, label, value, min, max, unit, onChange }) {
         }}
       />
       <span aria-hidden="true">{unit}</span>
+    </div>
+  );
+}
+
+function TermSetting(props) {
+  const [wheelEnabled, setWheelEnabled] = useState(false);
+
+  useLayoutEffect(() => {
+    // Keep a narrow desktop window editable and a landscape phone swipeable.
+    const touch = window.matchMedia("(pointer: coarse)");
+    const sync = () => setWheelEnabled(touch.matches);
+    sync();
+    touch.addEventListener("change", sync);
+    return () => touch.removeEventListener("change", sync);
+  }, []);
+
+  const label = <label htmlFor="term">Срок рассрочки</label>;
+  const field = <AmountField id="term" unit="мес." stepper={wheelEnabled} {...props} />;
+  const slider = <Range step={1} label="Срок рассрочки в месяцах" format={n => n + " мес."} {...props} />;
+
+  if (wheelEnabled) {
+    return (
+      <div className="term-setting">
+        <div className="calc-field">{label}{slider}</div>
+        <TermWheel {...props}>{field}</TermWheel>
+      </div>
+    );
+  }
+  return (
+    <div className="calc-field">
+      <div className="calc-line">{label}{field}</div>
+      {slider}
     </div>
   );
 }
@@ -198,15 +229,7 @@ export default function Calculator({ initial }) {
                 </div>
                 <Range step={1000} label="Стоимость товара, рубли" {...priceProps} />
               </div>
-              <div className="term-setting">
-                <div className="calc-field">
-                  <label htmlFor="term">Срок рассрочки</label>
-                  <Range step={1} label="Срок рассрочки в месяцах" format={n => n + " мес."} {...termProps} />
-                </div>
-                <TermWheel {...termProps}>
-                  <AmountField id="term" unit="мес." {...termProps} />
-                </TermWheel>
-              </div>
+              <TermSetting {...termProps} />
               <div className="calc-options">
                 <Option icon={<TbUserCheck aria-hidden="true" />} label="Поручитель" checked={hasGuarantor}
                   onChange={hasGuarantor => update({ hasGuarantor })} />

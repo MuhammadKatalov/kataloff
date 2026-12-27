@@ -45,10 +45,11 @@ test("account, error page and referenced assets", () => {
   }
 });
 
-test("the public calculator exposes a bounded month wheel, a slider and their current quote", () => {
+test("the calculator starts with an editable month field and a slider before touch enhancement", () => {
   const html = read("calculator/index.html");
-  assert.match(html, /id="term"[^>]+role="spinbutton"[^>]+aria-valuemin="3"[^>]+aria-valuemax="10"[^>]+aria-valuenow="3"/);
-  assert.match(html, /class="term-reel"/);
+  assert.match(html, /<label for="term">Срок рассрочки<\/label>/);
+  assert.match(html, /id="term"[^>]+type="text"[^>]+inputMode="numeric"[^>]+value="3"/i);
+  assert.doesNotMatch(html, /class="term-reel"|role="spinbutton"/);
   assert.match(html, /type="range"[^>]+aria-label="Срок рассрочки в месяцах"[^>]+value="3"/);
   assert.match(html, /<output[^>]+for="price term"/);
   assert.match(read("index.html"), /href="\/calculator\/#price=50000&amp;term=6"/);

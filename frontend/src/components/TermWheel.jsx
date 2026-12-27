@@ -18,6 +18,9 @@ function settle(list, index) {
 export default function TermWheel({ min, max, value, onChange, children }) {
   const wheel = useRef(null);
   const drag = useRef(null);
+  const idleTimer = useRef(null);
+
+  useLayoutEffect(() => () => clearTimeout(idleTimer.current), []);
 
   useLayoutEffect(() => {
     const list = wheel.current;
@@ -31,8 +34,15 @@ export default function TermWheel({ min, max, value, onChange, children }) {
 
   function scroll(event) {
     const list = event.currentTarget;
-    const position = min + list.scrollTop / rowHeight(list);
+    const pitch = rowHeight(list);
+    const position = min + list.scrollTop / pitch;
     list.style.setProperty("--position", position);
+    // Synchronizing from the slider or a shared URL must not reveal the reel.
+    if (list.dataset.scrolling || Math.abs(list.scrollTop - (value - min) * pitch) > 1) {
+      list.dataset.scrolling = "true";
+      clearTimeout(idleTimer.current);
+      idleTimer.current = setTimeout(() => delete list.dataset.scrolling, 140);
+    }
     const selected = clamp(Math.round(position), min, max);
     if (selected !== value) onChange(selected);
   }
@@ -42,7 +52,7 @@ export default function TermWheel({ min, max, value, onChange, children }) {
     if (drag.current?.moved) return;
     const { top, height } = list.getBoundingClientRect();
     const offset = Math.round((event.clientY - top - height / 2) / rowHeight(list));
-    if (!offset) {
+    if (!list.dataset.scrolling || !offset) {
       list.parentElement.querySelector("input").focus({ preventScroll: true });
     } else {
       settle(list, clamp(value + offset, min, max) - min);
@@ -86,7 +96,8 @@ export default function TermWheel({ min, max, value, onChange, children }) {
         onPointerDown={startDrag} onPointerMove={moveDrag} onLostPointerCapture={endDrag}
       >
         {Array.from({ length: max - min + 1 }, (_, index) => (
-          <div key={index} aria-hidden="true" style={{ "--month": min + index }}>
+          <div key={index} aria-hidden="true" data-current={min + index === value || undefined}
+            style={{ "--month": min + index }}>
             <span>{min + index}</span>
           </div>
         ))}
